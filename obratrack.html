@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>ObraTrack — Gestión de Avance de Obras</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;width:100%;overflow:hidden;background:#0f1923;display:flex;align-items:center;justify-content:center;font-family:'Barlow',sans-serif;}
+
+/* ── DEVICE FRAME ── */
+#app{
+  width:390px;height:844px;
+  background:#f4f3ef;
+  position:relative;overflow:hidden;
+  border-radius:44px;
+  box-shadow:0 0 0 2px #2a2a2a,0 0 0 6px #1a1a1a,0 32px 80px rgba(0,0,0,0.7);
+}
+@media(max-height:860px){
+  #app{width:100vw;height:100vh;border-radius:0;box-shadow:none;}
+}
+
+/* ── SCREENS ── */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;background:#f4f3ef;transition:transform .32s cubic-bezier(.4,0,.2,1),opacity .32s;transform:translateX(100%);opacity:0;pointer-events:none;z-index:1;}
+.screen.active{transform:translateX(0);opacity:1;pointer-events:all;z-index:2;}
+.screen.prev{transform:translateX(-60px);opacity:0;pointer-events:none;z-index:1;}
+
+/* ── STATUSBAR ── */
+.sb{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 6px;background:#fff;font-size:12px;font-weight:600;color:#444;flex-shrink:0;}
+.sb-icons{display:flex;gap:5px;align-items:center;}
+.sb-icons i{font-size:14px;}
+
+/* ── TOPBAR ── */
+.tb{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 10px;background:#fff;border-bottom:1px solid #e8e6e0;flex-shrink:0;}
+.tb-left{display:flex;align-items:center;gap:10px;}
+.tb-back{width:36px;height:36px;border:1px solid #e0ddd6;border-radius:10px;background:#f7f5f0;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.tb-back i{font-size:18px;color:#666;}
+.tb-title{font-family:'Barlow Condensed',sans-serif;font-size:19px;font-weight:700;color:#1a1a1a;letter-spacing:.5px;}
+.tb-sub{font-size:11px;color:#888;margin-top:1px;}
+.tb-actions{display:flex;gap:8px;}
+.ic-btn{width:36px;height:36px;border:1px solid #e0ddd6;border-radius:10px;background:#f7f5f0;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s;}
+.ic-btn:active{background:#e8e6e0;}
+.ic-btn i{font-size:18px;color:#555;}
+
+/* ── BOTTOM NAV ── */
+.bnav{display:flex;justify-content:space-around;padding:8px 4px 18px;background:#fff;border-top:1px solid #e8e6e0;flex-shrink:0;}
+.ni{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:5px 10px;border-radius:12px;flex:1;transition:background .15s;}
+.ni:active{background:#f0ede6;}
+.ni i{font-size:22px;color:#aaa;transition:color .2s;}
+.ni span{font-size:10px;color:#aaa;font-weight:600;transition:color .2s;}
+.ni.on i{color:#e8920a;}
+.ni.on span{color:#e8920a;}
+
+/* ── SCROLL AREA ── */
+.cnt{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;}
+.cnt::-webkit-scrollbar{width:3px;}
+.cnt::-webkit-scrollbar-thumb{background:#d0cdc6;border-radius:2px;}
+
+/* ── CARDS ── */
+.card{background:#fff;border-radius:16px;border:1px solid #e8e6e0;padding:14px 16px;}
+.ch{font-size:12px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.ch i{font-size:15px;}
+
+/* ── KPI GRID ── */
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.kpi{background:#f7f5f0;border-radius:12px;padding:12px 14px;}
+.kl{font-size:11px;color:#888;font-weight:500;margin-bottom:4px;}
+.kv{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700;color:#1a1a1a;line-height:1;}
+.ks{font-size:11px;font-weight:600;margin-top:3px;}
+.g{color:#0f7a56;} .r{color:#c73535;} .a{color:#c97b0a;}
+
+/* ── PROGRESS ── */
+.pi{margin-bottom:11px;}
+.pi:last-child{margin-bottom:0;}
+.pr{display:flex;justify-content:space-between;margin-bottom:4px;}
+.pn{font-size:13px;font-weight:500;color:#1a1a1a;}
+.pp{font-size:13px;font-weight:600;color:#666;}
+.pt{height:8px;background:#f0ede6;border-radius:4px;overflow:hidden;}
+.pf{height:100%;border-radius:4px;transition:width .6s ease;}
+.fg{background:#1D9E75;} .fa{background:#e8920a;} .fr{background:#c73535;} .fb{background:#378ADD;}
+
+/* ── TAGS / PILLS ── */
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px;}
+.tg{background:#e1f5ee;color:#0f5a3e;} .ta{background:#faeeda;color:#7a4a08;} .tr{background:#fceaea;color:#8a2020;} .tb2{background:#e6f1fb;color:#1a4f82;} .tgr{background:#f0ede6;color:#555;}
+
+/* ── ALERTS ── */
+.al{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;cursor:pointer;margin-bottom:8px;transition:opacity .15s;}
+.al:last-child{margin-bottom:0;}
+.al:active{opacity:.7;}
+.al-r{background:#fceaea;} .al-a{background:#faeeda;} .al-g{background:#e1f5ee;}
+.ad{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+.adr{background:#c73535;} .ada{background:#e8920a;} .adg{background:#1D9E75;}
+.at{flex:1;}
+.atit{font-size:13px;font-weight:600;color:#1a1a1a;}
+.asub{font-size:12px;color:#666;margin-top:2px;}
+.atime{font-size:11px;color:#888;flex-shrink:0;}
+
+/* ── BUDGET ── */
+.brow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f0ede6;}
+.brow:last-child{border-bottom:none;}
+.bn{font-size:13px;color:#1a1a1a;}
+.bsub{font-size:11px;color:#888;}
+.bval{font-size:13px;font-weight:600;color:#444;}
+
+/* ── DOCS ── */
+.doc{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #f0ede6;cursor:pointer;transition:opacity .15s;}
+.doc:last-child{border-bottom:none;}
+.doc:active{opacity:.7;}
+.di{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.di i{font-size:22px;}
+.dp{background:#fceaea;} .dp i{color:#c73535;}
+.dx{background:#e1f5ee;} .dx i{color:#1D9E75;}
+.dm{background:#e6f1fb;} .dm i{color:#378ADD;}
+.dw{background:#faeeda;} .dw i{color:#e8920a;}
+.dinfo{flex:1;}
+.dname{font-size:13px;font-weight:500;color:#1a1a1a;}
+.dmeta{font-size:11px;color:#888;margin-top:2px;}
+.dsz{font-size:11px;color:#aaa;}
+
+/* ── MESSAGES ── */
+.msg{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #f0ede6;cursor:pointer;transition:opacity .15s;}
+.msg:last-child{border-bottom:none;}
+.msg:active{opacity:.7;}
+.av{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;}
+.av-o{background:#faeeda;color:#7a4a08;} .av-g{background:#e1f5ee;color:#0f5a3e;}
+.av-b{background:#e6f1fb;color:#1a4f82;} .av-r{background:#fceaea;color:#8a2020;}
+.mb{flex:1;min-width:0;}
+.mn{font-size:13px;font-weight:600;color:#1a1a1a;}
+.mp{font-size:12px;color:#888;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mm{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;}
+.mt{font-size:11px;color:#aaa;}
+.mbg{background:#e8920a;color:#fff;font-size:10px;font-weight:700;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+
+/* ── REPORT CARDS ── */
+.rcard{display:flex;gap:12px;align-items:center;background:#fff;border-radius:14px;border:1px solid #e8e6e0;padding:12px 14px;cursor:pointer;margin-bottom:10px;transition:all .15s;}
+.rcard:last-child{margin-bottom:0;}
+.rcard:active{background:#f7f5f0;transform:scale(.98);}
+.ri{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.ri i{font-size:24px;}
+.rinfo{flex:1;}
+.rn{font-size:14px;font-weight:600;color:#1a1a1a;}
+.rs{font-size:12px;color:#888;margin-top:2px;}
+
+/* ── TIMELINE ── */
+.tli{display:flex;gap:10px;padding:6px 0;}
+.tldc{display:flex;flex-direction:column;align-items:center;width:20px;flex-shrink:0;}
+.tld{width:12px;height:12px;border-radius:50%;flex-shrink:0;}
+.tll{width:2px;background:#e8e6e0;flex:1;margin-top:4px;}
+.tlb{flex:1;padding-bottom:10px;}
+.tlt{font-size:13px;font-weight:600;color:#1a1a1a;}
+.tls{font-size:12px;color:#666;margin-top:2px;}
+.tlm{font-size:11px;color:#aaa;margin-top:3px;}
+
+/* ── CHIPS ── */
+.chips{display:flex;gap:7px;flex-wrap:wrap;}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:20px;border:1px solid #ddd;background:#f7f5f0;color:#666;cursor:pointer;transition:all .15s;}
+.chip:active{transform:scale(.96);}
+.chip.on{background:#faeeda;border-color:#e8920a;color:#7a4a08;}
+
+/* ── MAP MINI ── */
+.mmap{height:110px;border-radius:12px;background:#dce8d4;position:relative;overflow:hidden;border:1px solid #c8d8c0;margin-bottom:10px;}
+.mpin{position:absolute;display:flex;flex-direction:column;align-items:center;}
+.mpb{width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid rgba(255,255,255,.6);}
+.mpl{font-size:9px;font-weight:700;margin-top:2px;white-space:nowrap;}
+
+/* ── FAB ── */
+.fab{position:absolute;right:16px;bottom:90px;width:50px;height:50px;border-radius:25px;background:#e8920a;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 16px rgba(232,146,10,.4);z-index:5;transition:transform .15s,box-shadow .15s;}
+.fab:active{transform:scale(.93);box-shadow:0 2px 8px rgba(232,146,10,.3);}
+.fab i{font-size:24px;color:#fff;}
+
+/* ── DIVIDER ── */
+.div{height:1px;background:#f0ede6;margin:2px 0;}
+
+/* ── SECTION HEAD ── */
+.sh{display:flex;justify-content:space-between;align-items:center;}
+.st{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;color:#1a1a1a;letter-spacing:.3px;}
+.sl{font-size:12px;color:#e8920a;font-weight:600;cursor:pointer;}
+
+/* ── SEARCH ── */
+.srch{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px;border:1px solid #e0ddd6;padding:9px 13px;}
+.srch i{font-size:18px;color:#aaa;}
+.srch input{border:none;outline:none;background:transparent;font-family:'Barlow',sans-serif;font-size:14px;color:#1a1a1a;flex:1;}
+.srch input::placeholder{color:#bbb;}
+
+/* ── INPUT FIELD ── */
+.field{display:flex;flex-direction:column;gap:5px;}
+.flabel{font-size:11px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.5px;}
+.finput{border:1.5px solid #e0ddd6;border-radius:12px;padding:13px 14px;font-size:15px;font-family:'Barlow',sans-serif;background:#f7f5f0;color:#1a1a1a;outline:none;transition:border-color .2s;}
+.finput:focus{border-color:#e8920a;background:#fff;}
+
+/* ── LOGIN SCREEN ── */
+#s-login{background:#fff;}
+.lhero{background:#0f1923;padding:52px 28px 40px;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;overflow:hidden;}
+.lhero::before{content:'';position:absolute;width:300px;height:300px;border-radius:50%;background:rgba(232,146,10,.08);top:-80px;right:-80px;}
+.lhero::after{content:'';position:absolute;width:200px;height:200px;border-radius:50%;background:rgba(232,146,10,.05);bottom:-60px;left:-60px;}
+.llogo{width:68px;height:68px;background:#e8920a;border-radius:18px;display:flex;align-items:center;justify-content:center;margin-bottom:18px;position:relative;z-index:1;}
+.llogo i{font-size:34px;color:#0f1923;}
+.lapp{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:800;color:#fff;letter-spacing:1.5px;position:relative;z-index:1;}
+.ltag{font-size:13px;color:rgba(255,255,255,.45);margin-top:5px;position:relative;z-index:1;}
+.lform{padding:28px 24px 32px;display:flex;flex-direction:column;gap:15px;}
+.btn-login{background:#e8920a;border:none;border-radius:14px;padding:15px;font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;letter-spacing:1.5px;color:#0f1923;cursor:pointer;margin-top:4px;transition:transform .15s,box-shadow .15s;}
+.btn-login:active{transform:scale(.97);}
+.lfoot{font-size:12px;color:#aaa;text-align:center;}
+.lfoot a{color:#e8920a;cursor:pointer;font-weight:600;}
+.lerr{background:#fceaea;border:1px solid #f5b5b5;border-radius:10px;padding:9px 13px;font-size:13px;color:#c73535;display:none;}
+.lerr.show{display:block;}
+
+/* ── WELCOME BANNER ── */
+.wbanner{background:#0f1923;border-radius:16px;padding:16px 18px;display:flex;align-items:center;gap:14px;}
+.wav{width:44px;height:44px;border-radius:50%;background:#e8920a;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:#0f1923;flex-shrink:0;}
+.wtxt .wname{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;color:#fff;}
+.wtxt .wrol{font-size:12px;color:rgba(255,255,255,.5);margin-top:2px;}
+
+/* ── CHAT SCREEN ── */
+.chatbox{display:flex;flex-direction:column;flex:1;overflow:hidden;}
+.chatmsgs{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
+.chatmsgs::-webkit-scrollbar{width:3px;}
+.bubble{max-width:78%;padding:10px 13px;border-radius:16px;font-size:13px;line-height:1.5;}
+.bout{background:#e8920a;color:#fff;align-self:flex-end;border-bottom-right-radius:4px;}
+.bin{background:#fff;color:#1a1a1a;align-self:flex-start;border-bottom-left-radius:4px;border:1px solid #e8e6e0;}
+.bmeta{font-size:10px;color:#aaa;margin-top:2px;}
+.bmetaout{text-align:right;}
+.chatinput{display:flex;gap:8px;align-items:center;padding:10px 14px 20px;background:#fff;border-top:1px solid #e8e6e0;}
+.chatinput input{flex:1;border:1px solid #e0ddd6;border-radius:22px;padding:10px 14px;font-size:13px;font-family:'Barlow',sans-serif;outline:none;background:#f7f5f0;}
+.chatinput input:focus{border-color:#e8920a;background:#fff;}
+.sendbtn{width:38px;height:38px;background:#e8920a;border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;}
+.sendbtn i{font-size:18px;color:#fff;}
+
+/* ── DETAIL SCREEN ── */
+.dbig{font-family:'Barlow Condensed',sans-serif;font-size:32px;font-weight:700;color:#1a1a1a;}
+.dsub{font-size:13px;color:#888;margin-top:3px;}
+.stat-row{display:flex;gap:8px;margin-top:10px;}
+
+/* ── NOTIFICATION DOT ── */
+.notidot{position:relative;}
+.notidot::after{content:'';position:absolute;top:2px;right:2px;width:8px;height:8px;background:#c73535;border-radius:50%;border:2px solid #f4f3ef;}
+
+/* ── MINI CHART (CSS) ── */
+.bars{display:flex;align-items:flex-end;gap:5px;height:60px;padding:0 2px;}
+.bar{flex:1;border-radius:4px 4px 0 0;min-width:20px;transition:height .4s ease;}
+
+/* ── SETTINGS ── */
+.srow{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid #f0ede6;cursor:pointer;}
+.srow:last-child{border-bottom:none;}
+.srow:active{opacity:.7;}
+.srow-l{display:flex;align-items:center;gap:10px;}
+.srow-ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;}
+.srow-ic i{font-size:18px;}
+.srow-t{font-size:14px;font-weight:500;color:#1a1a1a;}
+.srow-s{font-size:12px;color:#888;margin-top:2px;}
+.toggle{width:44px;height:24px;background:#e8920a;border-radius:12px;position:relative;}
+.toggle::after{content:'';position:absolute;width:20px;height:20px;background:#fff;border-radius:50%;top:2px;right:2px;transition:right .2s;}
+.toggle.off{background:#ddd;}
+.toggle.off::after{right:22px;}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+.fu{animation:fadeUp .35s ease both;}
+.fu1{animation-delay:.05s;} .fu2{animation-delay:.1s;} .fu3{animation-delay:.15s;} .fu4{animation-delay:.2s;} .fu5{animation-delay:.25s;}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══════════════════════════════════════════
+     LOGIN
+══════════════════════════════════════════ -->
+<div id="s-login" class="screen active">
+  <div class="lhero">
+    <div class="llogo"><i class="ti ti-crane"></i></div>
+    <div class="lapp">OBRA TRACK</div>
+    <div class="ltag">Gestión de avance de obras en campo</div>
+  </div>
+  <div class="lform">
+    <div id="login-err" class="lerr">Usuario o contraseña incorrectos. Intenta de nuevo.</div>
+    <div class="field">
+      <div class="flabel">Nombre de usuario</div>
+      <input id="inp-user" class="finput" type="text" placeholder="Ej: Juan Pérez" autocomplete="off"/>
+    </div>
+    <div class="field">
+      <div class="flabel">Correo electrónico</div>
+      <input id="inp-email" class="finput" type="email" placeholder="usuario@constructora.pe"/>
+    </div>
+    <div class="field">
+      <div class="flabel">Contraseña</div>
+      <input id="inp-pass" class="finput" type="password" placeholder="••••••••"/>
+    </div>
+    <button class="btn-login" onclick="doLogin()">INGRESAR AL SISTEMA</button>
+    <div class="lfoot">¿Olvidaste tu contraseña? <a onclick="alert('Revisa tu correo registrado.')">Recuperar acceso</a></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     DASHBOARD
+══════════════════════════════════════════ -->
+<div id="s-dashboard" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div><div class="tb-title">OBRA TRACK</div><div class="tb-sub">Edificio Torres del Sol · Miraflores</div></div>
+    </div>
+    <div class="tb-actions">
+      <div class="ic-btn notidot" onclick="go('alertas')"><i class="ti ti-bell"></i></div>
+      <div class="ic-btn" onclick="go('ajustes')"><i class="ti ti-settings"></i></div>
+    </div>
+  </div>
+  <div class="cnt">
+    <div class="wbanner fu fu1">
+      <div class="wav" id="dash-av">JP</div>
+      <div class="wtxt">
+        <div class="wname" id="dash-name">Bienvenido, Juan</div>
+        <div class="wrol">Residente de obra · Campo</div>
+      </div>
+    </div>
+
+    <div class="sh fu fu2"><div class="st">Resumen del proyecto</div><span class="tag tg">En progreso</span></div>
+
+    <div class="kgrid fu fu2">
+      <div class="kpi"><div class="kl">Avance global</div><div class="kv">68<span style="font-size:15px">%</span></div><div class="ks g">▲ +3% este mes</div></div>
+      <div class="kpi"><div class="kl">Días restantes</div><div class="kv">47</div><div class="ks a">⚠ 5 días atraso</div></div>
+      <div class="kpi"><div class="kl">Presupuesto</div><div class="kv">82<span style="font-size:15px">%</span></div><div class="ks r">▲ +4% sobre plan</div></div>
+      <div class="kpi"><div class="kl">Incidencias</div><div class="kv">3</div><div class="ks r">2 críticas abiertas</div></div>
+    </div>
+
+    <div class="card fu fu3">
+      <div class="ch"><i class="ti ti-chart-bar"></i>Avance por partida</div>
+      <div class="pi"><div class="pr"><span class="pn">Estructuras</span><span class="pp">100%</span></div><div class="pt"><div class="pf fg" style="width:100%"></div></div></div>
+      <div class="pi"><div class="pr"><span class="pn">Albañilería</span><span class="pp">85%</span></div><div class="pt"><div class="pf fg" style="width:85%"></div></div></div>
+      <div class="pi"><div class="pr"><span class="pn">Instalaciones</span><span class="pp">62%</span></div><div class="pt"><div class="pf fa" style="width:62%"></div></div></div>
+      <div class="pi"><div class="pr"><span class="pn">Acabados</span><span class="pp">34%</span></div><div class="pt"><div class="pf fa" style="width:34%"></div></div></div>
+      <div class="pi"><div class="pr"><span class="pn">Exteriores</span><span class="pp">12%</span></div><div class="pt"><div class="pf fr" style="width:12%"></div></div></div>
+    </div>
+
+    <div class="card fu fu3">
+      <div class="ch"><i class="ti ti-chart-dots-3"></i>Ejecución mensual</div>
+      <div class="bars">
+        <div class="bar fa" style="height:40%"></div>
+        <div class="bar fa" style="height:55%"></div>
+        <div class="bar fg" style="height:62%"></div>
+        <div class="bar fg" style="height:70%"></div>
+        <div class="bar fa" style="height:58%"></div>
+        <div class="bar fg" style="height:75%"></div>
+        <div class="bar fb" style="height:48%"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-top:5px">
+        <span style="font-size:10px;color:#aaa">Nov</span><span style="font-size:10px;color:#aaa">Dic</span><span style="font-size:10px;color:#aaa">Ene</span><span style="font-size:10px;color:#aaa">Feb</span><span style="font-size:10px;color:#aaa">Mar</span><span style="font-size:10px;color:#aaa">Abr</span><span style="font-size:10px;color:#aaa">May</span>
+      </div>
+    </div>
+
+    <div class="card fu fu4">
+      <div class="ch"><i class="ti ti-bell-ringing"></i>Alertas recientes</div>
+      <div class="al al-r" onclick="go('alertas')">
+        <div class="ad adr"></div>
+        <div class="at"><div class="atit">Retraso crítico — Piso 8</div><div class="asub">Acabados 15 días por detrás del plan</div></div>
+        <div class="atime">Hoy</div>
+      </div>
+      <div class="al al-a" onclick="go('alertas')">
+        <div class="ad ada"></div>
+        <div class="at"><div class="atit">Stock bajo — Cemento</div><div class="asub">Quedan 12 bolsas en almacén</div></div>
+        <div class="atime">2h</div>
+      </div>
+      <div style="text-align:center;margin-top:8px"><span class="sl" onclick="go('alertas')">Ver todas las alertas →</span></div>
+    </div>
+
+    <div class="card fu fu5">
+      <div class="ch"><i class="ti ti-users"></i>Accesos rápidos</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div style="display:flex;align-items:center;gap:8px;background:#f7f5f0;border-radius:10px;padding:10px;cursor:pointer;" onclick="go('monitoreo')">
+          <i class="ti ti-activity" style="font-size:20px;color:#e8920a;"></i>
+          <span style="font-size:12px;font-weight:600;color:#1a1a1a;">Monitoreo</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;background:#f7f5f0;border-radius:10px;padding:10px;cursor:pointer;" onclick="go('presupuesto')">
+          <i class="ti ti-cash" style="font-size:20px;color:#1D9E75;"></i>
+          <span style="font-size:12px;font-weight:600;color:#1a1a1a;">Costos</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;background:#f7f5f0;border-radius:10px;padding:10px;cursor:pointer;" onclick="go('reportes')">
+          <i class="ti ti-report-analytics" style="font-size:20px;color:#378ADD;"></i>
+          <span style="font-size:12px;font-weight:600;color:#1a1a1a;">Reportes</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;background:#f7f5f0;border-radius:10px;padding:10px;cursor:pointer;" onclick="go('comunicacion')">
+          <i class="ti ti-message-dots" style="font-size:20px;color:#c73535;"></i>
+          <span style="font-size:12px;font-weight:600;color:#1a1a1a;">Mensajes</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bnav">
+    <div class="ni on" onclick="goNav('dashboard')"><i class="ti ti-home"></i><span>Inicio</span></div>
+    <div class="ni" onclick="goNav('monitoreo')"><i class="ti ti-activity"></i><span>Avance</span></div>
+    <div class="ni" onclick="goNav('presupuesto')"><i class="ti ti-cash"></i><span>Costos</span></div>
+    <div class="ni" onclick="goNav('docs')"><i class="ti ti-files"></i><span>Docs</span></div>
+    <div class="ni" onclick="goNav('mas')"><i class="ti ti-grid-dots"></i><span>Más</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MONITOREO
+══════════════════════════════════════════ -->
+<div id="s-monitoreo" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div><div class="tb-title">MONITOREO EN CAMPO</div><div class="tb-sub">Actualizado hace 4 min</div></div>
+    </div>
+    <div class="tb-actions">
+      <div class="ic-btn" onclick="alert('Actualizando datos de campo...')"><i class="ti ti-refresh"></i></div>
+      <div class="ic-btn" onclick="go('dashboard')"><i class="ti ti-home"></i></div>
+    </div>
+  </div>
+  <div class="cnt">
+    <div class="chips fu fu1">
+      <div class="chip on" onclick="filterChip(this)">Todos</div>
+      <div class="chip" onclick="filterChip(this)">Pisos</div>
+      <div class="chip" onclick="filterChip(this)">Exterior</div>
+      <div class="chip" onclick="filterChip(this)">Sótano</div>
+    </div>
+
+    <div class="mmap fu fu1">
+      <div style="position:absolute;width:1px;height:100%;top:0;left:33%;background:rgba(0,0,0,.07)"></div>
+      <div style="position:absolute;width:1px;height:100%;top:0;left:66%;background:rgba(0,0,0,.07)"></div>
+      <div style="position:absolute;height:1px;width:100%;top:50%;background:rgba(0,0,0,.07)"></div>
+      <div class="mpin" style="top:20px;left:30px">
+        <div class="mpb" style="background:#1D9E75;border-color:rgba(255,255,255,.8)"></div>
+        <div class="mpl" style="color:#0f5a3e">Bloque A</div>
+      </div>
+      <div class="mpin" style="top:38px;left:145px">
+        <div class="mpb" style="background:#e8920a;border-color:rgba(255,255,255,.8)"></div>
+        <div class="mpl" style="color:#7a4a08">Bloque B</div>
+      </div>
+      <div class="mpin" style="top:55px;left:265px">
+        <div class="mpb" style="background:#c73535;border-color:rgba(255,255,255,.8)"></div>
+        <div class="mpl" style="color:#8a2020">Acceso</div>
+      </div>
+      <div style="position:absolute;bottom:7px;right:10px;font-size:9px;color:#666;font-weight:600">
+        <span style="color:#1D9E75">●</span> activo &nbsp;<span style="color:#e8920a">●</span> alerta &nbsp;<span style="color:#c73535">●</span> parado
+      </div>
+    </div>
+
+    <div class="card fu fu2">
+      <div class="ch"><i class="ti ti-clock"></i>Actividades hoy</div>
+      <div class="tli">
+        <div class="tldc"><div class="tld" style="background:#1D9E75"></div><div class="tll"></div></div>
+        <div class="tlb"><div class="tlt">Vaciado losa piso 9 — <span class="tag tg">Completado</span></div><div class="tls">Cuadrilla C2 · 18 trabajadores</div><div class="tlm">08:30 — Marco Quispe</div></div>
+      </div>
+      <div class="tli">
+        <div class="tldc"><div class="tld" style="background:#e8920a"></div><div class="tll"></div></div>
+        <div class="tlb"><div class="tlt">Tarrajeo piso 8 — <span class="tag ta">En proceso</span></div><div class="tls">Cuadrilla C1 · 8 trabajadores</div><div class="tlm">10:15 — Luis Mamani</div></div>
+      </div>
+      <div class="tli">
+        <div class="tldc"><div class="tld" style="background:#c73535"></div><div class="tll"></div></div>
+        <div class="tlb"><div class="tlt">Inst. eléctricas piso 7 — <span class="tag tr">Paralizado</span></div><div class="tls">Falta material — cable 14 AWG</div><div class="tlm">11:00 — Carlos Flores</div></div>
+      </div>
+      <div class="tli">
+        <div class="tldc"><div class="tld" style="background:#378ADD"></div></div>
+        <div class="tlb" style="padding-bottom:0"><div class="tlt">Inspección calidad piso 8 — <span class="tag tb2">Programado</span></div><div class="tls">Baños — 14:00 hrs</div><div class="tlm">Ing. Villanueva</div></div>
+      </div>
+    </div>
+
+    <div class="card fu fu3">
+      <div class="ch"><i class="ti ti-users"></i>Personal en obra</div>
+      <div class="kgrid">
+        <div class="kpi"><div class="kl">En campo ahora</div><div class="kv">64</div><div class="ks a">Planificado: 70</div></div>
+        <div class="kpi"><div class="kl">Cuadrillas activas</div><div class="kv">5</div><div class="ks g">De 6 programadas</div></div>
+      </div>
+    </div>
+
+    <div class="card fu fu4">
+      <div class="ch"><i class="ti ti-camera"></i>Registrar actividad</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button onclick="alert('Cámara abierta para registrar avance fotográfico.')" style="background:#f7f5f0;border:1px solid #e0ddd6;border-radius:12px;padding:12px;cursor:pointer;font-family:'Barlow',sans-serif;font-size:12px;font-weight:600;color:#1a1a1a;display:flex;align-items:center;justify-content:center;gap:6px;"><i class="ti ti-camera" style="font-size:18px;color:#e8920a;"></i>Foto</button>
+        <button onclick="alert('Formulario de registro de actividad abierto.')" style="background:#f7f5f0;border:1px solid #e0ddd6;border-radius:12px;padding:12px;cursor:pointer;font-family:'Barlow',sans-serif;font-size:12px;font-weight:600;color:#1a1a1a;display:flex;align-items:center;justify-content:center;gap:6px;"><i class="ti ti-pencil" style="font-size:18px;color:#378ADD;"></i>Registro</button>
+      </div>
+    </div>
+  </div>
+  <div class="bnav">
+    <div class="ni" onclick="goNav('dashboard')"><i class="ti ti-home"></i><span>Inicio</span></div>
+    <div class="ni on" onclick="goNav('monitoreo')"><i class="ti ti-activity"></i><span>Avance</span></div>
+    <div class="ni" onclick="goNav('presupuesto')"><i class="ti ti-cash"></i><span>Costos</span></div>
+    <div class="ni" onclick="goNav('docs')"><i class="ti ti-files"></i><span>Docs</span></div>
+    <div class="ni" onclick="goNav('mas')"><i class="ti ti-grid-dots"></i><span>Más</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     PRESUPUESTO
+══════════════════════════════════════════ -->
+<div id="s-presupuesto" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div><div class="tb-title">CONTROL DE COSTOS</div><div class="tb-sub">Actualizado: hoy 09:00</div></div>
+    </div>
+    <div class="tb-actions">
+      <div class="ic-btn" onclick="alert('Exportando reporte de costos a PDF...')"><i class="ti ti-download"></i></div>
+      <div class="ic-btn" onclick="go('dashboard')"><i class="ti ti-home"></i></div>
+    </div>
+  </div>
+  <div class="cnt">
+    <div class="card fu fu1">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px">
+        <div>
+          <div style="font-size:12px;color:#888;margin-bottom:3px">Gasto acumulado</div>
+          <div class="dbig">S/ 3,842,500</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:11px;color:#aaa">Ppto. total</div>
+          <div style="font-size:15px;font-weight:600;color:#555">S/ 4,680,000</div>
+        </div>
+      </div>
+      <div class="pt" style="height:14px;margin-bottom:7px"><div class="pf fa" style="width:82%"></div></div>
+      <div style="display:flex;justify-content:space-between">
+        <span style="font-size:12px;color:#666">82% ejecutado</span>
+        <span style="font-size:12px;font-weight:600;color:#c73535">+4% sobre lo planeado</span>
+      </div>
+    </div>
+
+    <div class="card fu fu2">
+      <div class="ch"><i class="ti ti-receipt"></i>Partidas del presupuesto</div>
+      <div class="brow"><div><div class="bn">Estructuras</div><div class="bsub">S/ 1,200,000 / S/ 1,150,000</div></div><div style="display:flex;gap:6px;align-items:center"><div class="bval">+4.3%</div><span class="tag tr">Exceso</span></div></div>
+      <div class="brow"><div><div class="bn">Albañilería</div><div class="bsub">S/ 850,000 / S/ 900,000</div></div><div style="display:flex;gap:6px;align-items:center"><div class="bval">-5.5%</div><span class="tag tg">OK</span></div></div>
+      <div class="brow"><div><div class="bn">Inst. eléctricas</div><div class="bsub">S/ 420,000 / S/ 380,000</div></div><div style="display:flex;gap:6px;align-items:center"><div class="bval">+10.5%</div><span class="tag tr">Exceso</span></div></div>
+      <div class="brow"><div><div class="bn">Inst. sanitarias</div><div class="bsub">S/ 310,000 / S/ 320,000</div></div><div style="display:flex;gap:6px;align-items:center"><div class="bval">-3.1%</div><span class="tag tg">OK</span></div></div>
+      <div class="brow"><div><div class="bn">Acabados</div><div class="bsub">S/ 580,000 / S/ 650,000</div></div><div style="display:flex;gap:6px;align-items:center"><div class="bval">-10.7%</div><span class="tag ta">Riesgo</span></div></div>
+      <div class="brow"><div><div class="bn">Gastos generales</div><div class="bsub">S/ 482,500 / S/ 480,000</div></div><div style="display:flex;gap:6px;align-items:center"><div class="bval">+0.5%</div><span class="tag ta">Riesgo</span></div></div>
+    </div>
+
+    <div class="card fu fu3">
+      <div class="ch"><i class="ti ti-trending-up"></i>Proyección de cierre</div>
+      <div class="kgrid">
+        <div class="kpi"><div class="kl">Costo final est.</div><div class="kv" style="font-size:20px">S/4.87M</div><div class="ks r">+4.1% sobre ppto.</div></div>
+        <div class="kpi"><div class="kl">Reserva disponible</div><div class="kv" style="font-size:20px">S/127K</div><div class="ks a">Cobertura baja</div></div>
+      </div>
+    </div>
+
+    <div class="card fu fu4">
+      <div class="ch"><i class="ti ti-plus"></i>Acciones</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button onclick="alert('Formulario de adicional de obra abierto.')" style="background:#faeeda;border:none;border-radius:12px;padding:12px;cursor:pointer;font-family:'Barlow',sans-serif;font-size:12px;font-weight:600;color:#7a4a08;">+ Adicional obra</button>
+        <button onclick="alert('Módulo de ajuste de presupuesto abierto.')" style="background:#e1f5ee;border:none;border-radius:12px;padding:12px;cursor:pointer;font-family:'Barlow',sans-serif;font-size:12px;font-weight:600;color:#0f5a3e;">Ajustar ppto.</button>
+      </div>
+    </div>
+  </div>
+  <div class="bnav">
+    <div class="ni" onclick="goNav('dashboard')"><i class="ti ti-home"></i><span>Inicio</span></div>
+    <div class="ni" onclick="goNav('monitoreo')"><i class="ti ti-activity"></i><span>Avance</span></div>
+    <div class="ni on" onclick="goNav('presupuesto')"><i class="ti ti-cash"></i><span>Costos</span></div>
+    <div class="ni" onclick="goNav('docs')"><i class="ti ti-files"></i><span>Docs</span></div>
+    <div class="ni" onclick="goNav('mas')"><i class="ti ti-grid-dots"></i><span>Más</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     DOCUMENTOS
+══════════════════════════════════════════ -->
+<div id="s-docs" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div><div class="tb-title">GESTIÓN DOCUMENTAL</div><div class="tb-sub">24 archivos · 1.8 GB</div></div>
+    </div>
+    <div class="tb-actions">
+      <div class="ic-btn" onclick="alert('Selecciona archivo para subir al sistema.')"><i class="ti ti-upload"></i></div>
+      <div class="ic-btn" onclick="go('dashboard')"><i class="ti ti-home"></i></div>
+    </div>
+  </div>
+  <div class="cnt">
+    <div class="srch fu fu1"><i class="ti ti-search"></i><input type="text" placeholder="Buscar documentos..." oninput="filterDocs(this.value)"/></div>
+    <div class="chips fu fu1">
+      <div class="chip on" onclick="filterChip(this)">Todos</div>
+      <div class="chip" onclick="filterChip(this)">Planos</div>
+      <div class="chip" onclick="filterChip(this)">Contratos</div>
+      <div class="chip" onclick="filterChip(this)">Fotos</div>
+    </div>
+    <div class="card fu fu2" id="docs-list">
+      <div class="ch"><i class="ti ti-folder"></i>Recientes</div>
+      <div class="doc" onclick="alert('Abriendo: Especificaciones técnicas Rev.4')">
+        <div class="di dp"><i class="ti ti-file-type-pdf"></i></div>
+        <div class="dinfo"><div class="dname">Especificaciones técnicas Rev.4</div><div class="dmeta">PDF · Subido hace 2h · Ing. Villanueva</div></div>
+        <div class="dsz">2.4 MB</div>
+      </div>
+      <div class="doc" onclick="alert('Abriendo: Plano estructural piso 9')">
+        <div class="di dw"><i class="ti ti-vector"></i></div>
+        <div class="dinfo"><div class="dname">Plano estructural piso 9</div><div class="dmeta">DWG · Subido ayer · Arq. Paredes</div></div>
+        <div class="dsz">8.1 MB</div>
+      </div>
+      <div class="doc" onclick="alert('Abriendo: Valorización mayo 2025')">
+        <div class="di dx"><i class="ti ti-table"></i></div>
+        <div class="dinfo"><div class="dname">Valorización mayo 2025</div><div class="dmeta">XLSX · Lunes · Adm. Torres</div></div>
+        <div class="dsz">540 KB</div>
+      </div>
+      <div class="doc" onclick="alert('Abriendo galería: Fotos avance semana 22')">
+        <div class="di dm"><i class="ti ti-photo"></i></div>
+        <div class="dinfo"><div class="dname">Fotos avance semana 22</div><div class="dmeta">ZIP · 14 fotos · Marco Quispe</div></div>
+        <div class="dsz">18.4 MB</div>
+      </div>
+      <div class="doc" onclick="alert('Abriendo: Contrato subcontratista — acero')">
+        <div class="di dp"><i class="ti ti-file-type-pdf"></i></div>
+        <div class="dinfo"><div class="dname">Contrato subcontratista — acero</div><div class="dmeta">PDF · 20/05 · Gerencia</div></div>
+        <div class="dsz">1.2 MB</div>
+      </div>
+      <div class="doc" onclick="alert('Abriendo: Memoria descriptiva arquitectura')">
+        <div class="di dp"><i class="ti ti-file-type-pdf"></i></div>
+        <div class="dinfo"><div class="dname">Memoria descriptiva arquitectura</div><div class="dmeta">PDF · 15/05 · Arq. Paredes</div></div>
+        <div class="dsz">4.7 MB</div>
+      </div>
+    </div>
+  </div>
+  <button class="fab" onclick="alert('Subir nuevo documento al sistema.')"><i class="ti ti-plus"></i></button>
+  <div class="bnav">
+    <div class="ni" onclick="goNav('dashboard')"><i class="ti ti-home"></i><span>Inicio</span></div>
+    <div class="ni" onclick="goNav('monitoreo')"><i class="ti ti-activity"></i><span>Avance</span></div>
+    <div class="ni" onclick="goNav('presupuesto')"><i class="ti ti-cash"></i><span>Costos</span></div>
+    <div class="ni on" onclick="goNav('docs')"><i class="ti ti-files"></i><span>Docs</span></div>
+    <div class="ni" onclick="goNav('mas')"><i class="ti ti-grid-dots"></i><span>Más</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MÁS
+══════════════════════════════════════════ -->
+<div id="s-mas" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div><div class="tb-title">MÁS FUNCIONES</div></div>
+    </div>
+    <div class="ic-btn" onclick="go('dashboard')"><i class="ti ti-home"></i></div>
+  </div>
+  <div class="cnt">
+    <div class="card fu fu1" style="padding:14px">
+      <div style="display:flex;gap:12px;align-items:center">
+        <div class="wav" id="mas-av" style="width:50px;height:50px;font-size:18px;">JP</div>
+        <div>
+          <div style="font-size:16px;font-weight:600;color:#1a1a1a;" id="mas-name">Juan Pérez</div>
+          <div style="font-size:12px;color:#888;margin-top:2px;">Residente de obra · Nivel: Campo</div>
+          <div style="margin-top:5px"><span class="tag tg">Sesión activa</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;fu fu2">
+      <div class="card" style="cursor:pointer;text-align:center;padding:18px 10px;" onclick="go('reportes')">
+        <i class="ti ti-report-analytics" style="font-size:30px;color:#e8920a;margin-bottom:8px;display:block;"></i>
+        <div style="font-size:13px;font-weight:600;color:#1a1a1a;">Reportes</div>
+        <div style="font-size:11px;color:#888;margin-top:2px;">Automáticos</div>
+      </div>
+      <div class="card" style="cursor:pointer;text-align:center;padding:18px 10px;" onclick="go('comunicacion')">
+        <i class="ti ti-message-dots" style="font-size:30px;color:#1D9E75;margin-bottom:8px;display:block;"></i>
+        <div style="font-size:13px;font-weight:600;color:#1a1a1a;">Mensajes</div>
+        <div style="font-size:11px;color:#888;margin-top:2px;">Campo ↔ Oficina</div>
+      </div>
+      <div class="card" style="cursor:pointer;text-align:center;padding:18px 10px;" onclick="go('alertas')">
+        <i class="ti ti-bell-exclamation" style="font-size:30px;color:#c73535;margin-bottom:8px;display:block;"></i>
+        <div style="font-size:13px;font-weight:600;color:#1a1a1a;">Alertas</div>
+        <div style="font-size:11px;color:#888;margin-top:2px;"><span class="tag tr">3 activas</span></div>
+      </div>
+      <div class="card" style="cursor:pointer;text-align:center;padding:18px 10px;" onclick="go('ajustes')">
+        <i class="ti ti-settings" style="font-size:30px;color:#888;margin-bottom:8px;display:block;"></i>
+        <div style="font-size:13px;font-weight:600;color:#1a1a1a;">Ajustes</div>
+        <div style="font-size:11px;color:#888;margin-top:2px;">Perfil y notif.</div>
+      </div>
+    </div>
+
+    <div class="card fu fu3">
+      <div class="ch"><i class="ti ti-info-circle"></i>Obra activa</div>
+      <div class="brow"><div class="bn">Proyecto</div><div class="bval">Torres del Sol</div></div>
+      <div class="brow"><div class="bn">Ubicación</div><div class="bval">Miraflores, Lima</div></div>
+      <div class="brow"><div class="bn">Inicio</div><div class="bval">10 Nov 2024</div></div>
+      <div class="brow"><div class="bn">Plazo contractual</div><div class="bval">18 meses</div></div>
+      <div class="brow"><div class="bn">Contratista</div><div class="bval">Construye Perú SAC</div></div>
+    </div>
+
+    <button onclick="doLogout()" style="background:#fceaea;border:1px solid #f5b5b5;border-radius:14px;padding:14px;width:100%;cursor:pointer;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:.5px;color:#c73535;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <i class="ti ti-logout" style="font-size:20px;"></i>Cerrar sesión
+    </button>
+  </div>
+  <div class="bnav">
+    <div class="ni" onclick="goNav('dashboard')"><i class="ti ti-home"></i><span>Inicio</span></div>
+    <div class="ni" onclick="goNav('monitoreo')"><i class="ti ti-activity"></i><span>Avance</span></div>
+    <div class="ni" onclick="goNav('presupuesto')"><i class="ti ti-cash"></i><span>Costos</span></div>
+    <div class="ni" onclick="goNav('docs')"><i class="ti ti-files"></i><span>Docs</span></div>
+    <div class="ni on" onclick="goNav('mas')"><i class="ti ti-grid-dots"></i><span>Más</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     REPORTES
+══════════════════════════════════════════ -->
+<div id="s-reportes" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div class="tb-back" onclick="go('mas')"><i class="ti ti-arrow-left"></i></div>
+      <div><div class="tb-title">REPORTES</div><div class="tb-sub">Generados automáticamente</div></div>
+    </div>
+    <div class="ic-btn" onclick="go('dashboard')"><i class="ti ti-home"></i></div>
+  </div>
+  <div class="cnt">
+    <div class="fu fu1">
+      <div class="rcard" onclick="alert('Descargando: Informe semanal de avance — Semana 22')">
+        <div class="ri" style="background:#e1f5ee"><i class="ti ti-calendar-stats" style="color:#1D9E75;"></i></div>
+        <div class="rinfo"><div class="rn">Informe semanal de avance</div><div class="rs">Semana 22 · PDF generado hoy</div><div style="margin-top:5px"><span class="tag tg">Listo</span></div></div>
+        <i class="ti ti-download" style="font-size:20px;color:#aaa;"></i>
+      </div>
+      <div class="rcard" onclick="alert('Valorización mayo 2025 pendiente de aprobación gerencial.')">
+        <div class="ri" style="background:#faeeda"><i class="ti ti-receipt-2" style="color:#e8920a;"></i></div>
+        <div class="rinfo"><div class="rn">Valorización mensual — Mayo</div><div class="rs">Generado 01/06 · Enviado a gerencia</div><div style="margin-top:5px"><span class="tag ta">Pendiente aprobación</span></div></div>
+        <i class="ti ti-download" style="font-size:20px;color:#aaa;"></i>
+      </div>
+      <div class="rcard" onclick="go('alertas')">
+        <div class="ri" style="background:#fceaea"><i class="ti ti-alert-triangle" style="color:#c73535;"></i></div>
+        <div class="rinfo"><div class="rn">Reporte de incidencias</div><div class="rs">3 incidencias · Actualizado 2h</div><div style="margin-top:5px"><span class="tag tr">2 críticas</span></div></div>
+        <i class="ti ti-eye" style="font-size:20px;color:#aaa;"></i>
+      </div>
+      <div class="rcard" onclick="alert('Abriendo: Curva S — Avance acumulado en Excel.')">
+        <div class="ri" style="background:#e6f1fb"><i class="ti ti-chart-dots-3" style="color:#378ADD;"></i></div>
+        <div class="rinfo"><div class="rn">Curva S — Avance acumulado</div><div class="rs">Planificado vs real · Gráfico Excel</div><div style="margin-top:5px"><span class="tag tb2">Mensual</span></div></div>
+        <i class="ti ti-download" style="font-size:20px;color:#aaa;"></i>
+      </div>
+      <div class="rcard" onclick="alert('Descargando: Control de asistencia semana 22.')">
+        <div class="ri" style="background:#f0ede6"><i class="ti ti-users" style="color:#888;"></i></div>
+        <div class="rinfo"><div class="rn">Control de asistencia</div><div class="rs">Semana 22 · 64/70 presentes</div><div style="margin-top:5px"><span class="tag tg">Listo</span></div></div>
+        <i class="ti ti-download" style="font-size:20px;color:#aaa;"></i>
+      </div>
+      <div class="rcard" onclick="alert('Generando reporte fotográfico de la semana...')">
+        <div class="ri" style="background:#faeeda"><i class="ti ti-photo" style="color:#e8920a;"></i></div>
+        <div class="rinfo"><div class="rn">Reporte fotográfico semana 22</div><div class="rs">14 fotos registradas · En proceso</div><div style="margin-top:5px"><span class="tag ta">Generando...</span></div></div>
+        <i class="ti ti-loader-2" style="font-size:20px;color:#e8920a;"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     COMUNICACIÓN
+══════════════════════════════════════════ -->
+<div id="s-comunicacion" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div class="tb-back" onclick="go('mas')"><i class="ti ti-arrow-left"></i></div>
+      <div><div class="tb-title">COMUNICACIONES</div><div class="tb-sub">Campo ↔ Oficina central</div></div>
+    </div>
+    <div class="tb-actions">
+      <div class="ic-btn" onclick="go('dashboard')"><i class="ti ti-home"></i></div>
+    </div>
+  </div>
+  <div class="cnt">
+    <div class="chips fu fu1">
+      <div class="chip on" onclick="filterChip(this)">Todos</div>
+      <div class="chip" onclick="filterChip(this)">Campo</div>
+      <div class="chip" onclick="filterChip(this)">Gerencia</div>
+      <div class="chip" onclick="filterChip(this)">Grupos</div>
+    </div>
+    <div class="card fu fu2">
+      <div class="msg" onclick="openChat('Marco Quispe','Capataz C2','av-r','MQ')">
+        <div class="av av-r">MQ</div>
+        <div class="mb"><div class="mn">Marco Quispe · Capataz C2</div><div class="mp">La bomba de concreto está presentando fallas urgentes</div></div>
+        <div class="mm"><div class="mt">11:32</div><div class="mbg">2</div></div>
+      </div>
+      <div class="msg" onclick="openChat('Ing. Villanueva','Supervisor Técnico','av-g','IV')">
+        <div class="av av-g">IV</div>
+        <div class="mb"><div class="mn">Ing. Villanueva · Supervisor</div><div class="mp">Hay que rehacer el tarrajeo en el paño norte piso 8</div></div>
+        <div class="mm"><div class="mt">10:05</div><div class="mbg">1</div></div>
+      </div>
+      <div class="msg" onclick="openChat('Gerencia Técnica','Oficina Central','av-b','GT')">
+        <div class="av av-b">GT</div>
+        <div class="mb"><div class="mn">Gerencia Técnica · Oficina</div><div class="mp">Aprobado adicional N°12, proceder con acero piso 10</div></div>
+        <div class="mm"><div class="mt">09:18</div></div>
+      </div>
+      <div class="msg" onclick="openChat('Luis Mamani','Electricista Jefe','av-o','LM')">
+        <div class="av av-o">LM</div>
+        <div class="mb"><div class="mn">Luis Mamani · Electricista</div><div class="mp">Cable 14 AWG terminado, necesito reposición para piso 7</div></div>
+        <div class="mm"><div class="mt">Ayer</div></div>
+      </div>
+      <div class="msg" onclick="openChat('Grupo Campo Semana 22','Todos los frentes','av-g','GC')">
+        <div class="av av-g">GC</div>
+        <div class="mb"><div class="mn">Grupo Campo Semana 22</div><div class="mp">📸 Marco compartió 6 fotos de avance</div></div>
+        <div class="mm"><div class="mt">Ayer</div></div>
+      </div>
+    </div>
+  </div>
+  <button class="fab" onclick="alert('Nuevo mensaje: selecciona destinatario de la obra.')"><i class="ti ti-message-plus"></i></button>
+</div>
+
+<!-- ══════════════════════════════════════════
+     CHAT INDIVIDUAL
+══════════════════════════════════════════ -->
+<div id="s-chat" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div class="tb-back" onclick="go('comunicacion')"><i class="ti ti-arrow-left"></i></div>
+      <div class="av" id="chat-av" style="width:36px;height:36px;font-size:13px;font-weight:700;">MQ</div>
+      <div>
+        <div class="tb-title" id="chat-name" style="font-size:15px;">Marco Quispe</div>
+        <div class="tb-sub" id="chat-role">Capataz C2 · En línea</div>
+      </div>
+    </div>
+    <div class="ic-btn" onclick="go('dashboard')"><i class="ti ti-home"></i></div>
+  </div>
+  <div class="chatbox">
+    <div class="chatmsgs" id="chat-msgs">
+      <div class="bubble bin">La bomba de concreto está presentando fallas intermitentes desde las 11:00 hrs.<div class="bmeta">11:32</div></div>
+      <div class="bubble bin">Necesitamos técnico de mantenimiento urgente, hay vaciado programado a las 14:00.<div class="bmeta">11:33</div></div>
+      <div class="bubble bout">Recibido Marco. Ya contacté al técnico, llegará en 45 minutos. ¿Cuántos m³ hay pendientes?<div class="bmeta bmetaout">11:35 ✓✓</div></div>
+      <div class="bubble bin">Tenemos 18 m³ pendientes para el piso 9. Si no llegamos a las 14:00 hay que reprogramar.<div class="bmeta">11:36</div></div>
+    </div>
+    <div class="chatinput">
+      <input type="text" id="chat-inp" placeholder="Escribe un mensaje..." onkeypress="if(event.key==='Enter')sendMsg()"/>
+      <button class="sendbtn" onclick="sendMsg()"><i class="ti ti-send"></i></button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     ALERTAS
+══════════════════════════════════════════ -->
+<div id="s-alertas" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div class="tb-back" onclick="go('dashboard')"><i class="ti ti-arrow-left"></i></div>
+      <div><div class="tb-title">ALERTAS E INCIDENCIAS</div><div class="tb-sub">3 activas · 2 críticas</div></div>
+    </div>
+    <div class="ic-btn" onclick="go('dashboard')"><i class="ti ti-home"></i></div>
+  </div>
+  <div class="cnt">
+    <div class="chips fu fu1">
+      <div class="chip on" onclick="filterChip(this)">Todas</div>
+      <div class="chip" onclick="filterChip(this)">Críticas</div>
+      <div class="chip" onclick="filterChip(this)">Retrasos</div>
+      <div class="chip" onclick="filterChip(this)">Materiales</div>
+    </div>
+
+    <div class="card fu fu2">
+      <div class="ch" style="color:#c73535"><i class="ti ti-alert-octagon"></i>Alertas críticas</div>
+      <div class="al al-r" onclick="alert('Alerta: Acabados piso 8 con 15 días de retraso. Acción recomendada: replantear cronograma y aumentar cuadrilla.')">
+        <div class="ad adr"></div>
+        <div class="at">
+          <div class="atit">Retraso crítico — Acabados piso 8</div>
+          <div class="asub">15 días por detrás del cronograma. Impacto en entrega final.</div>
+          <div style="margin-top:6px;display:flex;gap:5px;flex-wrap:wrap"><span class="tag tr">Retraso</span><span class="tag ta">Acción requerida</span></div>
+        </div>
+        <div class="atime">Hoy 08:00</div>
+      </div>
+      <div class="al al-r" onclick="alert('Alerta: Instalaciones eléctricas piso 7 paralizadas 18h por falta de cable 14 AWG. Solicitar compra urgente.')">
+        <div class="ad adr"></div>
+        <div class="at">
+          <div class="atit">Instalaciones eléctricas — Piso 7</div>
+          <div class="asub">Falta de cable 14 AWG. Paralizado 18 horas.</div>
+          <div style="margin-top:6px"><span class="tag tr">Material</span></div>
+        </div>
+        <div class="atime">Ayer 16:30</div>
+      </div>
+    </div>
+
+    <div class="card fu fu3">
+      <div class="ch" style="color:#c97b0a"><i class="ti ti-alert-triangle"></i>Advertencias</div>
+      <div class="al al-a" onclick="alert('Advertencia: Solo 12 bolsas de cemento Portland. Solicitar mínimo 200 bolsas inmediatamente.')">
+        <div class="ad ada"></div>
+        <div class="at">
+          <div class="atit">Stock crítico — Cemento Portland</div>
+          <div class="asub">Quedan 12 bolsas. Mínimo diario: 50 bolsas.</div>
+          <div style="margin-top:6px"><span class="tag ta">Abastecimiento</span></div>
+        </div>
+        <div class="atime">Hoy 10:00</div>
+      </div>
+      <div class="al al-a" onclick="alert('Advertencia: Presupuesto inst. eléctricas excedido en S/ 40,000. Revisar partida con gerencia.')">
+        <div class="ad ada"></div>
+        <div class="at">
+          <div class="atit">Presupuesto Inst. eléctricas +10%</div>
+          <div class="asub">Sobreejecutado S/ 40,000 sobre lo planificado.</div>
+          <div style="margin-top:6px"><span class="tag ta">Presupuesto</span></div>
+        </div>
+        <div class="atime">Ayer</div>
+      </div>
+    </div>
+
+    <div class="card fu fu4">
+      <div class="ch" style="color:#1D9E75"><i class="ti ti-circle-check"></i>Resueltas recientemente</div>
+      <div class="al al-g" onclick="alert('Resuelta: Grúa torre operativa desde 07:30 hrs.')">
+        <div class="ad adg"></div>
+        <div class="at">
+          <div class="atit">Grúa torre reparada — Operativa</div>
+          <div class="asub">Falla en freno resuelta por técnico de turno.</div>
+          <div style="margin-top:6px"><span class="tag tg">Resuelto</span></div>
+        </div>
+        <div class="atime">Hoy 07:30</div>
+      </div>
+      <div class="al al-g" onclick="alert('Resuelta: Concreto premezclado entregado.')">
+        <div class="ad adg"></div>
+        <div class="at">
+          <div class="atit">Entrega concreto premezclado</div>
+          <div class="asub">20 m³ entregados. Vaciado piso 9 completado.</div>
+          <div style="margin-top:6px"><span class="tag tg">Completado</span></div>
+        </div>
+        <div class="atime">Hoy 09:00</div>
+      </div>
+    </div>
+
+    <button onclick="alert('Nueva incidencia registrada en el sistema.')" style="background:#0f1923;border:none;border-radius:14px;padding:14px;width:100%;cursor:pointer;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:.5px;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <i class="ti ti-plus" style="font-size:20px;"></i>Registrar nueva incidencia
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     AJUSTES
+══════════════════════════════════════════ -->
+<div id="s-ajustes" class="screen">
+  <div class="sb"><span>9:41</span><div class="sb-icons"><i class="ti ti-wifi"></i><i class="ti ti-battery-2"></i></div></div>
+  <div class="tb">
+    <div class="tb-left">
+      <div class="tb-back" onclick="go('mas')"><i class="ti ti-arrow-left"></i></div>
+      <div><div class="tb-title">AJUSTES</div><div class="tb-sub">Perfil y configuración</div></div>
+    </div>
+    <div class="ic-btn" onclick="go('dashboard')"><i class="ti ti-home"></i></div>
+  </div>
+  <div class="cnt">
+    <div class="card fu fu1" style="padding:16px">
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px">
+        <div class="wav" id="adj-av" style="width:56px;height:56px;font-size:20px;flex-shrink:0;">JP</div>
+        <div>
+          <div style="font-size:16px;font-weight:600;color:#1a1a1a;" id="adj-name">Juan Pérez</div>
+          <div style="font-size:12px;color:#888;margin-top:2px;">Residente de obra</div>
+          <div style="font-size:12px;color:#888;">jperez@constructora.pe</div>
+        </div>
+      </div>
+      <button onclick="alert('Editar perfil de usuario.')" style="background:#f7f5f0;border:1px solid #e0ddd6;border-radius:10px;padding:9px;width:100%;cursor:pointer;font-family:'Barlow',sans-serif;font-size:13px;font-weight:600;color:#555;">Editar perfil</button>
+    </div>
+
+    <div class="card fu fu2">
+      <div class="ch"><i class="ti ti-bell"></i>Notificaciones</div>
+      <div class="srow">
+        <div class="srow-l"><div class="srow-ic" style="background:#faeeda"><i class="ti ti-bell" style="color:#e8920a;"></i></div><div><div class="srow-t">Alertas críticas</div><div class="srow-s">Push inmediato</div></div></div>
+        <div class="toggle" onclick="toggleSwitch(this)"></div>
+      </div>
+      <div class="srow">
+        <div class="srow-l"><div class="srow-ic" style="background:#e1f5ee"><i class="ti ti-message" style="color:#1D9E75;"></i></div><div><div class="srow-t">Mensajes de campo</div><div class="srow-s">Notificación al instante</div></div></div>
+        <div class="toggle" onclick="toggleSwitch(this)"></div>
+      </div>
+      <div class="srow">
+        <div class="srow-l"><div class="srow-ic" style="background:#e6f1fb"><i class="ti ti-file" style="color:#378ADD;"></i></div><div><div class="srow-t">Nuevos documentos</div><div class="srow-s">Resumen diario</div></div></div>
+        <div class="toggle off" onclick="toggleSwitch(this)"></div>
+      </div>
+      <div class="srow">
+        <div class="srow-l"><div class="srow-ic" style="background:#f0ede6"><i class="ti ti-report" style="color:#888;"></i></div><div><div class="srow-t">Reportes automáticos</div><div class="srow-s">Cada semana</div></div></div>
+        <div class="toggle" onclick="toggleSwitch(this)"></div>
+      </div>
+    </div>
+
+    <div class="card fu fu3">
+      <div class="ch"><i class="ti ti-shield"></i>Cuenta y seguridad</div>
+      <div class="srow" onclick="alert('Cambiar contraseña.')">
+        <div class="srow-l"><div class="srow-ic" style="background:#fceaea"><i class="ti ti-lock" style="color:#c73535;"></i></div><div><div class="srow-t">Cambiar contraseña</div></div></div>
+        <i class="ti ti-chevron-right" style="font-size:16px;color:#aaa;"></i>
+      </div>
+      <div class="srow" onclick="alert('Gestionar accesos biométricos.')">
+        <div class="srow-l"><div class="srow-ic" style="background:#e1f5ee"><i class="ti ti-fingerprint" style="color:#1D9E75;"></i></div><div><div class="srow-t">Acceso biométrico</div></div></div>
+        <div class="toggle" onclick="toggleSwitch(event,this)"></div>
+      </div>
+      <div class="srow" onclick="alert('Gestión de sesiones activas.')">
+        <div class="srow-l"><div class="srow-ic" style="background:#f0ede6"><i class="ti ti-devices" style="color:#888;"></i></div><div><div class="srow-t">Sesiones activas</div><div class="srow-s">1 dispositivo</div></div></div>
+        <i class="ti ti-chevron-right" style="font-size:16px;color:#aaa;"></i>
+      </div>
+    </div>
+
+    <button onclick="doLogout()" style="background:#fceaea;border:1px solid #f5b5b5;border-radius:14px;padding:14px;width:100%;cursor:pointer;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:.5px;color:#c73535;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <i class="ti ti-logout" style="font-size:20px;"></i>Cerrar sesión
+    </button>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<script>
+// ── STATE ──
+var currentUser = '';
+var currentScreen = 'login';
+var chatTarget = {};
+
+// ── NAVIGATION ──
+function go(id) {
+  var prev = document.querySelector('.screen.active');
+  if(prev) prev.classList.remove('active');
+  var next = document.getElementById('s-' + id);
+  if(next) {
+    next.classList.add('active');
+    currentScreen = id;
+  }
+}
+
+function goNav(id) {
+  // Update bottom nav active state
+  var screen = document.getElementById('s-' + id);
+  if(!screen) return;
+  var nav = screen.querySelector('.bnav');
+  if(nav) {
+    nav.querySelectorAll('.ni').forEach(function(n){ n.classList.remove('on'); });
+    var items = nav.querySelectorAll('.ni');
+    var map = {dashboard:0, monitoreo:1, presupuesto:2, docs:3, mas:4};
+    if(map[id] !== undefined) items[map[id]].classList.add('on');
+  }
+  go(id);
+}
+
+// ── LOGIN ──
+function doLogin() {
+  var user = document.getElementById('inp-user').value.trim();
+  var email = document.getElementById('inp-email').value.trim();
+  var pass = document.getElementById('inp-pass').value;
+  var err = document.getElementById('login-err');
+
+  if(!user) {
+    err.textContent = 'Por favor ingresa tu nombre de usuario.';
+    err.classList.add('show');
+    document.getElementById('inp-user').focus();
+    return;
+  }
+  if(!email || !email.includes('@')) {
+    err.textContent = 'Ingresa un correo electrónico válido.';
+    err.classList.add('show');
+    document.getElementById('inp-email').focus();
+    return;
+  }
+  if(!pass || pass.length < 4) {
+    err.textContent = 'La contraseña debe tener al menos 4 caracteres.';
+    err.classList.add('show');
+    document.getElementById('inp-pass').focus();
+    return;
+  }
+  err.classList.remove('show');
+
+  // Save user
+  currentUser = user;
+  var initials = user.split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
+
+  // Update all avatars and names
+  document.getElementById('dash-av').textContent = initials;
+  document.getElementById('dash-name').textContent = 'Bienvenido, ' + user.split(' ')[0];
+  document.getElementById('mas-av').textContent = initials;
+  document.getElementById('mas-name').textContent = user;
+  document.getElementById('adj-av').textContent = initials;
+  document.getElementById('adj-name').textContent = user;
+
+  go('dashboard');
+}
+
+// ── LOGOUT ──
+function doLogout() {
+  if(confirm('¿Estás seguro de cerrar sesión?')) {
+    document.getElementById('inp-user').value = '';
+    document.getElementById('inp-pass').value = '';
+    document.getElementById('login-err').classList.remove('show');
+    go('login');
+  }
+}
+
+// ── CHIP FILTER (UI only) ──
+function filterChip(el) {
+  var parent = el.closest('.chips');
+  parent.querySelectorAll('.chip').forEach(function(c){ c.classList.remove('on'); });
+  el.classList.add('on');
+}
+
+// ── DOC SEARCH (UI only) ──
+function filterDocs(val) {
+  val = val.toLowerCase();
+  document.querySelectorAll('#docs-list .doc').forEach(function(d){
+    var name = d.querySelector('.dname').textContent.toLowerCase();
+    d.style.display = name.includes(val) ? '' : 'none';
+  });
+}
+
+// ── OPEN CHAT ──
+function openChat(name, role, avClass, initials) {
+  chatTarget = {name:name, role:role, avClass:avClass, initials:initials};
+  var av = document.getElementById('chat-av');
+  av.textContent = initials;
+  av.className = 'av ' + avClass;
+  document.getElementById('chat-name').textContent = name;
+  document.getElementById('chat-role').textContent = role + ' · En línea';
+
+  // Reset messages
+  var msgs = document.getElementById('chat-msgs');
+  msgs.innerHTML = '<div class="bubble bin">Hola, aquí reportando desde campo.<div class="bmeta">Ahora</div></div>';
+  go('chat');
+}
+
+// ── SEND MESSAGE ──
+function sendMsg() {
+  var inp = document.getElementById('chat-inp');
+  var text = inp.value.trim();
+  if(!text) return;
+
+  var msgs = document.getElementById('chat-msgs');
+  var bubble = document.createElement('div');
+  bubble.className = 'bubble bout';
+  var now = new Date();
+  var time = now.getHours() + ':' + String(now.getMinutes()).padStart(2,'0');
+  bubble.innerHTML = text + '<div class="bmeta bmetaout">' + time + ' ✓✓</div>';
+  msgs.appendChild(bubble);
+  inp.value = '';
+  msgs.scrollTop = msgs.scrollHeight;
+
+  // Simulate reply
+  setTimeout(function(){
+    var reply = document.createElement('div');
+    reply.className = 'bubble bin';
+    var replies = [
+      'Recibido, quedo pendiente.',
+      'Entendido, lo atendemos de inmediato.',
+      'Gracias por el reporte, coordinamos ahora.',
+      'Ok, estamos en ello.',
+      'Confirmado. Actualizamos el sistema.'
+    ];
+    var r = replies[Math.floor(Math.random()*replies.length)];
+    reply.innerHTML = r + '<div class="bmeta">' + time + '</div>';
+    msgs.appendChild(reply);
+    msgs.scrollTop = msgs.scrollHeight;
+  }, 1200);
+}
+
+// ── TOGGLE SWITCH ──
+function toggleSwitch(evOrEl, el2) {
+  var el = (evOrEl && evOrEl.currentTarget) ? evOrEl.currentTarget : (el2 || evOrEl);
+  if(evOrEl && evOrEl.stopPropagation) evOrEl.stopPropagation();
+  el.classList.toggle('off');
+}
+
+// ── ENTER KEY for login ──
+document.addEventListener('keypress', function(e){
+  if(e.key === 'Enter' && currentScreen === 'login') doLogin();
+});
+</script>
+</body>
+</html>
